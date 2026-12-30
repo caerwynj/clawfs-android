@@ -1,0 +1,50 @@
+name: Build & Release APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit & integration tests and build debug APK
+        run: ./gradlew testDebugUnitTest assembleDebug
+
+      - name: Rename APK for release
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk "clawfs-android-${TAG}.apk"
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" "clawfs-android-${TAG}.apk" \
+            --title "ClawFS Android ${TAG}" \
+            --notes "Native Android (Kotlin + Jetpack Compose) Styx/9P2000 client for clawfs(4) with automatic Inferno Registry discovery on \`192.168.0.201:6675\`.
+
+          ### Install on Android
+          1. Download \`clawfs-android-${TAG}.apk\` below.
+          2. Open the APK on your Android device (allow *Install unknown apps* if prompted).
+          3. Connect to the same Wi-Fi LAN as \`192.168.0.201\` and launch **ClawFS**."
